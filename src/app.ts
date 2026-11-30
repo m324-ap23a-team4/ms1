@@ -3,6 +3,7 @@ import express, { type ErrorRequestHandler } from 'express';
 import { isCalendarDate } from './date';
 import type { OrtschaftenLeseRepository } from './ortschaften/ortschaften-lese-repository';
 import { createOrtschaftenRouter } from './ortschaften/ortschaften-router';
+import { createObservability, type RequestLogger } from './observability';
 
 export interface Ortschaft {
   id: string;
@@ -16,8 +17,16 @@ export interface OrtschaftenRepository {
   insert(ortschaft: Ortschaft): Promise<boolean>;
 }
 
-export function createApp(repository: OrtschaftenRepository, leseRepository?: OrtschaftenLeseRepository) {
+export interface AppOptions {
+  /** Ziel für die JSON-Request-Logs (Standard: stdout). Tests übergeben einen Sammler. */
+  log?: RequestLogger;
+}
+
+export function createApp(repository: OrtschaftenRepository, leseRepository?: OrtschaftenLeseRepository, options: AppOptions = {}) {
   const app = express();
+  const observability = createObservability('ms1', options.log);
+  app.use(observability.middleware);
+  app.get('/metrics', observability.metricsHandler);
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', service: 'ms1', uptime: process.uptime(), timestamp: new Date().toISOString() });
