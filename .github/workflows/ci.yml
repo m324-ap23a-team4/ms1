@@ -1,25 +1,76 @@
-name: ms1 Test Pipeline
+name: CI
 
+# Läuft bei jedem Pull Request und bei jedem Push auf main.
+# Bricht beim ersten fehlerhaften Schritt ab (Fail Fast): ein roter Test blockiert den Merge.
 on:
   push:
-    paths:
-      - 'ms1/**'
-      - '.github/workflows/ms1-ci.yml'
+    branches: [main]
   pull_request:
-    paths:
-      - 'ms1/**'
-      - '.github/workflows/ms1-ci.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# Ein neuer Push auf denselben Branch bricht den alten, noch laufenden Durchlauf ab.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
-    name: Run MS1 Tests
+  verify:
+    name: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Run ms1 Test Suite
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Linter
+        run: npm run lint
+
+      - name: Build Code
+        run: npm run build
+
+      - name: Run Unit Tests
+        run: npm test
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/m324-ap23a-team4/ms1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Sign in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and publish MS1
         run: |
-          echo "Initialising Test-Pipeline for ms1..."
-          echo "ms1 tests passed successfully!"
+          sha_tag="sha-${GITHUB_SHA:0:7}"
+          docker build \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --tag "${IMAGE}:${sha_tag}" \
+            --tag "${IMAGE}:latest" .
+          docker push "${IMAGE}:${sha_tag}"
+          docker push "${IMAGE}:latest"
+          printf 'Published %s:%s and %s:latest\n' "$IMAGE" "$sha_tag" "$IMAGE"
