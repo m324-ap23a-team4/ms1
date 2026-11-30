@@ -65,7 +65,7 @@ jobs:
 
       - name: Build and publish MS1
         run: |
-          sha_tag="sha-${GITHUB_SHA:0:12}"
+          sha_tag="sha-${GITHUB_SHA:0:7}"
           docker build \
             --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
