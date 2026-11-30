@@ -1,0 +1,29 @@
+name: "Variante A: Single-Job"
+
+# Vergleichs-Workflow für team#14 (nur auf dem Test-Branch, wird nicht gemergt).
+# Alle Schritte laufen nacheinander in EINEM Job (entspricht der Pipeline "verify").
+on:
+  push:
+    branches: [ci/varianten-vergleich]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: npm ci
+        run: npm ci
+      - name: lint
+        run: npm run lint
+      - name: build
+        run: npm run build
+      - name: unit-test
+        run: npm test

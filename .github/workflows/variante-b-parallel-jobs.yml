@@ -1,0 +1,54 @@
+name: "Variante B: Parallel-Jobs"
+
+# Vergleichs-Workflow für team#14 (nur auf dem Test-Branch, wird nicht gemergt).
+# lint und unit-test laufen PARALLEL in eigenen Jobs, build startet erst, wenn beide grün sind.
+on:
+  push:
+    branches: [ci/varianten-vergleich]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: npm ci
+        run: npm ci
+      - name: lint
+        run: npm run lint
+
+  unit-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: npm ci
+        run: npm ci
+      - name: unit-test
+        run: npm test
+
+  build:
+    needs: [lint, unit-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: npm ci
+        run: npm ci
+      - name: build
+        run: npm run build
