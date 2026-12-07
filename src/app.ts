@@ -20,7 +20,14 @@ export function createApp(repository: OrtschaftenRepository, leseRepository?: Or
   const app = express();
 
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'ms1', uptime: process.uptime(), timestamp: new Date().toISOString() });
+    res.json({
+      status: 'ok',
+      service: 'ms1',
+      // Laufende Artefakt-Version (sha-<7>), im Image gesetzt oder von docker-compose.prod.yml überschrieben
+      version: process.env.APP_VERSION || 'dev',
+      uptime: process.uptime(),
+      timestamp: new Date().toISOString(),
+    });
   });
 
   // US2: GET /ortschaften und GET /ortschaften/:id
