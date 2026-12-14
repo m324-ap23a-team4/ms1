@@ -86,3 +86,30 @@ test('validiert Kalendertage und erlaubt null Einwohner', async (t) => {
   assert.equal((await validResponse.json()).einwohner, 0);
   assert.equal(stored.length, 1);
 });
+
+/**
+ * Support-Ticket: Ein Gründungsdatum in der Zukunft wurde mit 201 gespeichert.
+ *
+ * - Aktion: POST mit Gründungsdatum morgen bzw. 2999-01-01, danach mit dem heutigen Datum.
+ * - Erwartung: Zukunftsdaten ergeben 400 mit `field: "gruendungsdatum"` und werden nicht gespeichert,
+ *   das heutige Datum ist als Grenzwert erlaubt.
+ */
+test('lehnt ein Gründungsdatum in der Zukunft ab', async (t) => {
+  const { stored, post } = await setup(t);
+  const heute = new Date().toISOString().slice(0, 10);
+  const morgen = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
+  for (const gruendungsdatum of [morgen, '2999-01-01']) {
+    const response = await post({ ...valid, gruendungsdatum });
+    assert.equal(response.status, 400, gruendungsdatum);
+    assert.deepEqual(await response.json(), {
+      error: 'Validierungsfehler: Gründungsdatum darf nicht in der Zukunft liegen.',
+      field: 'gruendungsdatum',
+    });
+  }
+  assert.equal(stored.length, 0);
+
+  const grenzwert = await post({ ...valid, gruendungsdatum: heute });
+  assert.equal(grenzwert.status, 201);
+  assert.equal(stored.length, 1);
+});

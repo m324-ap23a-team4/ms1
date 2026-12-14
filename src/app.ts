@@ -56,6 +56,10 @@ export function createApp(repository: OrtschaftenRepository, leseRepository?: Or
     if (!isCalendarDate(gruendungsdatum)) {
       return res.status(400).json({ error: 'Validierungsfehler: Gründungsdatum muss ein gültiges Datum im Format YYYY-MM-DD sein.', field: 'gruendungsdatum' });
     }
+    // Ein Gründungsdatum in der Zukunft ist fachlich unmöglich (Vergleich als ISO-String, UTC-Tag)
+    if (gruendungsdatum > new Date().toISOString().slice(0, 10)) {
+      return res.status(400).json({ error: 'Validierungsfehler: Gründungsdatum darf nicht in der Zukunft liegen.', field: 'gruendungsdatum' });
+    }
     if (!Number.isSafeInteger(einwohner) || einwohner < 0) {
       return res.status(400).json({ error: 'Validierungsfehler: Einwohnerzahl muss positiv sein.', field: 'einwohner' });
     }
