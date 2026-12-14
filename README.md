@@ -2,8 +2,8 @@
 
 Dieser Service ist für die Verwaltung der Ortschaften zuständig (Projekt 5: Immobilienplattform).
 
-- **Verantwortung Phase A:** Teilgruppe A (Dev)
-- **Verantwortung Phase B:** Teilgruppe B (Ops)
+- **Entwicklung (Dev):** Service-Code, Unit-Tests und Dockerfile
+- **Betrieb (Ops):** Docker Compose, Deployment und Betriebsdokumentation
 
 ## Lokal ausführen
 
@@ -18,7 +18,37 @@ npm run dev
 npm test
 ```
 
-Die Tests benötigen keine laufende Datenbank.
+Die Unit-Tests (`npm test`) benötigen keine laufende Datenbank.
+
+## Integrationstests
+
+`npm run test:integration` testet gegen eine echte PostgreSQL-16-Datenbank
+(Ordner `test-integration/`). Jeder Lauf verwendet ein eigenes Schema und
+räumt danach auf.
+
+```bash
+docker run -d --name it-db-ms1 -p 5433:5432 -e POSTGRES_PASSWORD=postgres postgres:16-alpine
+npm run test:integration
+```
+
+`TEST_DATABASE_URL` überschreibt die Verbindung (Standard:
+`postgres://postgres:postgres@localhost:5433/postgres`). In GitHub Actions
+laufen die Tests im Workflow `integration.yml`. Details:
+[team/docs/p3-ci-artefakte.md](https://github.com/m324-ap23a-team4/team/blob/main/docs/p3-ci-artefakte.md).
+
+## Health-Check und Version
+
+`GET /health` liefert den Zustand des Service und die laufende Artefakt-Version:
+
+```json
+{ "status": "ok", "service": "ms1", "version": "sha-a1b2c3d" }
+```
+
+`version` kommt aus der Umgebungsvariable `APP_VERSION`. Die CI setzt sie beim
+Image-Build auf den Tag `sha-<7>`, `docker-compose.prod.yml` im Repo `infra`
+setzt sie beim Deployment auf den ausgerollten Tag. Lokal ohne `APP_VERSION`
+steht dort `dev`. Der Smoke-Test (`infra/scripts/smoke-test.sh`) vergleicht
+diesen Wert nach jedem Deployment und Rollback mit dem erwarteten Tag.
 
 ## Monitoring (Metriken & Logs)
 
